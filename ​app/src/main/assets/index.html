@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OtoKokpit v4.5</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root { --bg:#090c12; --panel:#121826; --card:#192234; --line:#28354d; --text:#eef3ff; --muted:#95a6c7; --accent:#38bdf8; --ok:#22c55e; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+    .app { display:grid; grid-template-rows:52px 1fr 60px; width:100vw; height:100vh; }
+    .top { display:flex; align-items:center; justify-content:space-between; padding:0 12px; background:var(--panel); border-bottom:1px solid var(--line); gap:8px; overflow-x:auto; }
+    .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; white-space:nowrap; }
+    .dot { width:9px; height:9px; border-radius:50%; background:var(--ok); }
+    .top-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+    .btn { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer; white-space:nowrap; }
+    .btn.active { border-color:var(--accent); color:var(--accent); }
+    .stage { display:grid; gap:8px; padding:8px; height:100%; min-height:0; }
+    .split-50 { grid-template-columns:1fr 1fr; }
+    .split-60 { grid-template-columns:1.5fr 1fr; }
+    .split-40 { grid-template-columns:1fr 1.5fr; }
+    .pane { background:var(--panel); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-rows:42px 1fr auto; overflow:hidden; min-height:0; }
+    .pane-head { display:flex; align-items:center; justify-content:space-between; padding:0 10px; background:rgba(255,255,255,0.02); border-bottom:1px solid var(--line); font-size:13px; gap:8px; }
+    .pane-body { position:relative; width:100%; height:100%; min-height:0; background:#05070c; overflow:auto; }
+    iframe { width:100%; height:100%; border:0; background:#05070c; }
+    .tv-wrap { display:grid; grid-template-rows:1fr auto; width:100%; height:100%; background:#000; }
+    video { width:100%; height:100%; object-fit:contain; background:#000; }
+    .media-box { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; padding:10px; align-content:start; }
+    .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+    .tile strong { font-size:13px; }
+    .tile span { font-size:11px; color:var(--muted); word-break:break-all; }
+    .launch-card { padding:18px; display:grid; gap:10px; align-content:center; }
+    .pane-foot { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); gap:8px; }
+    .nav-bar { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; padding:6px 8px; background:var(--panel); border-top:1px solid var(--line); }
+    .nav-btn { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:10px; font-size:11px; font-weight:600; cursor:pointer; }
+    .nav-btn.active { border-color:var(--accent); background:#11263a; color:var(--accent); }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,0.78); display:none; align-items:center; justify-content:center; padding:14px; z-index:50; }
+    .modal.open { display:flex; }
+    .modal-card { width:min(580px,100%); max-height:88vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; display:grid; gap:10px; }
+    .row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; }
+    input, select { width:100%; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:12px; }
+    .list { display:grid; gap:6px; }
+    .list-item { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="dot"></span><span>OtoKokpit v4.5</span></div>
+    <div class="top-actions">
+      <button class="btn" id="split50">50-50</button>
+      <button class="btn" id="split60">60-40</button>
+      <button class="btn" id="split40">40-60</button>
+      <button class="btn" id="simSpeed">Hız: <span id="speedVal">0</span> km/s</button>
+      <button class="btn" id="openKeys">Key Learn</button>
+      <button class="btn" id="openSettings">Ayarlar</button>
+    </div>
+  </header>
+
+  <main class="stage split-60" id="stage">
+    <section class="pane">
+      <div class="pane-head">
+        <strong id="leftTitle">Google Maps</strong>
+        <div class="top-actions">
+          <button class="btn" onclick="openCurrentLeftExternal()">Uygulamada Aç</button>
+        </div>
+      </div>
+      <div class="pane-body" id="leftBody"></div>
+      <div class="pane-foot">
+        <span id="statusText">Hazır</span>
+        <button class="btn" onclick="stopAllMedia()">Durdur</button>
+      </div>
+    </section>
+
+    <section class="pane">
+      <div class="pane-head">
+        <strong id="rightTitle">Radyo</strong>
+        <div class="top-actions">
+          <button class="btn" onclick="launchApp('yt')">YT</button>
+          <button class="btn" onclick="launchApp('ytm')">YT Music</button>
+        </div>
+      </div>
+      <div class="pane-body" id="rightBody"></div>
+      <div class="pane-foot">
+        <span id="nowPlaying">Yayında: Yok</span>
+        <div class="top-actions">
+          <button class="btn" onclick="prevChannel()">◀</button>
+          <button class="btn" onclick="nextChannel()">▶</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="nav-bar">
+    <button class="nav-btn" data-mode="maps">Maps</button>
+    <button class="nav-btn" data-mode="yandex">Yandex</button>
+    <button class="nav-btn" data-mode="radio">Radyo</button>
+    <button class="nav-btn" data-mode="tv">Canlı TV</button>
+    <button class="nav-btn" data-mode="yt">YouTube</button>
+    <button class="nav-btn" data-mode="ytm">YT Music</button>
+    <button class="nav-btn" id="navSettingsBtn" type="button">Ayarlar</button>
+  </nav>
+</div>
+
+<div class="modal" id="keyModal">
+  <div class="modal-card">
+    <div class="row"><strong>Direksiyon Tuş Öğrenme</strong><button class="btn" onclick="closeModals()">Kapat</button></div>
+    <div class="row"><span>Son Tuş Kodu</span><strong id="lastKeyCode">-</strong></div>
+    <div class="row"><span>Sonraki Kanal</span><button class="btn" onclick="assignKey('next')">Ata</button></div>
+    <div class="row"><span>Önceki Kanal</span><button class="btn" onclick="assignKey('prev')">Ata</button></div>
+    <div class="row"><span>Maps Aç</span><button class="btn" onclick="assignKey('maps')">Ata</button></div>
+    <div class="row"><span>Yandex Aç</span><button class="btn" onclick="assignKey('yandex')">Ata</button></div>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="modal-card">
+    <div class="row"><strong>OtoKokpit Ayarlar</strong><button class="btn" onclick="closeModals()">Kapat</button></div>
+    <div class="row">
+      <input id="chName" placeholder="Kanal adı (ör. Joy FM)" />
+      <select id="chType" style="max-width:110px;">
+        <option value="radio">Radyo</option>
+        <option value="tv">TV</option>
+      </select>
+    </div>
+    <input id="chUrl" placeholder="Yayın URL (https://... .m3u8 veya .mp3)" />
+    <div class="row">
+      <button class="btn active" onclick="addChannel()">Kanal Ekle</button>
+      <button class="btn" onclick="resetDefaults()">Varsayılana Dön</button>
+    </div>
+    <div class="list" id="channelList"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "otokokpit_v45_full_state";
+const DEFAULT_CHANNELS = [
+  { name: "Radyo TRT FM", type: "radio", url: "https://rd-trtfm-edge.turksatelokasyon.com/hls/trtfm/index.m3u8" },
+  { name: "PowerTürk", type: "radio", url: "https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio" },
+  { name: "TRT Haber TV", type: "tv", url: "https://tv-trthaber.medya.trt.com.tr/master.m3u8" },
+  { name: "TRT Spor TV", type: "tv", url: "https://tv-trtspor.medya.trt.com.tr/master.m3u8" }
+];
+
+const state = Object.assign({
+  split: "split-60",
+  leftMode: "maps",
+  rightMode: "radio",
+  channelIdx: 0,
+  speed: 0,
+  keyMap: {},
+  channels: DEFAULT_CHANNELS
+}, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
+
+let pendingAction = null;
+let audioHls = null;
+let videoHls = null;
+
+const audioEl = document.createElement("audio");
+audioEl.preload = "none";
+audioEl.playsInline = true;
+document.body.appendChild(audioEl);
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function closeModals() {
+  document.getElementById("keyModal").classList.remove("open");
+  document.getElementById("settingsModal").classList.remove("open");
+}
+
+function launchApp(target) {
+  const b = window.OtoKokpitNative;
+  const map = {
+    maps: ["com.google.android.apps.maps", "google.navigation:q=Kurtkoy,Istanbul"],
+    yandex: ["ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=40.93&lon_to=29.30"],
+    yt: ["com.google.android.youtube", "https://m.youtube.com"],
+    ytm: ["com.google.android.apps.youtube.music", "https://music.youtube.com"]
+  };
+  const [pkg, fallback] = map[target] || map.maps;
+  if (b && typeof b.launchApp === "function") b.launchApp(pkg, fallback);
+  else window.open(fallback, "_blank");
+}
+
+function openCurrentLeftExternal() {
+  if (state.leftMode === "yandex") launchApp("yandex");
+  else if (state.leftMode === "maps") launchApp("maps");
+  else launchApp("yt");
+}
+
+function destroyHls(inst) {
+  if (inst) { try { inst.destroy(); } catch (_) {} }
+  return null;
+}
+
+function stopAllMedia() {
+  audioHls = destroyHls(audioHls);
+  videoHls = destroyHls(videoHls);
+  audioEl.pause();
+  audioEl.removeAttribute("src");
+  audioEl.load();
+  const vid = document.getElementById("kokpitVideo");
+  if (vid) { vid.pause(); vid.removeAttribute("src"); vid.load(); }
+  document.getElementById("nowPlaying").textContent = "Yayında: Durduruldu";
+}
+
+function playChannel(ch) {
+  if (!ch || !ch.url) return;
+  const idx = state.channels.indexOf(ch);
+  if (idx >= 0) state.channelIdx = idx;
+  saveState();
+  document.getElementById("nowPlaying").textContent = "Yayında: " + ch.name;
+
+  if (ch.type === "tv") {
+    state.rightMode = "tv";
+    saveState();
+    applyLayout();
+    const vid = document.getElementById("kokpitVideo");
+    if (!vid) return;
+    stopAllMedia();
+    document.getElementById("nowPlaying").textContent = "Yayında: " + ch.name;
+    if (ch.url.includes(".m3u8") && window.Hls && window.Hls.isSupported()) {
+      videoHls = new window.Hls({ enableWorker: true });
+      videoHls.loadSource(ch.url);
+      videoHls.attachMedia(vid);
+      videoHls.on(window.Hls.Events.MANIFEST_PARSED, () => vid.play().catch(() => {}));
+    } else {
+      vid.src = ch.url;
+      vid.play().catch(() => {});
+    }
+    return;
+  }
+
+  audioHls = destroyHls(audioHls);
+  audioEl.pause();
+  if (ch.url.includes(".m3u8") && window.Hls && window.Hls.isSupported()) {
+    audioHls = new window.Hls({ enableWorker: true });
+    audioHls.loadSource(ch.url);
+    audioHls.attachMedia(audioEl);
+    audioHls.on(window.Hls.Events.MANIFEST_PARSED, () => audioEl.play().catch(() => {}));
+  } else {
+    audioEl.src = ch.url;
+    audioEl.play().catch(() => {
+      const b = window.OtoKokpitNative;
+      if (b && b.openExternal) b.openExternal(ch.url);
+    });
+  }
+}
+
+function nextChannel() {
+  if (!state.channels.length) return;
+  state.channelIdx = (state.channelIdx + 1) % state.channels.length;
+  playChannel(state.channels[state.channelIdx]);
+}
+
+function prevChannel() {
+  if (!state.channels.length) return;
+  state.channelIdx = (state.channelIdx - 1 + state.channels.length) % state.channels.length;
+  playChannel(state.channels[state.channelIdx]);
+}
+
+function renderPane(bodyId, titleId, mode) {
+  const body = document.getElementById(bodyId);
+  const title = document.getElementById(titleId);
+  body.innerHTML = "";
+
+  if (mode === "maps" || mode === "yandex") {
+    title.textContent = mode === "maps" ? "Google Maps" : "Yandex Navigation";
+    const box = document.createElement("div");
+    box.className = "launch-card";
+    box.innerHTML = `
+      <strong>${title.textContent}</strong>
+      <span style="color:var(--muted);font-size:12px;">Araç içi tam ekran GPS ve rota için yüklü uygulamayı açın.</span>
+      <div class="row">
+        <button class="btn active" onclick="launchApp('${mode}')">Uygulamada Aç</button>
+        <button class="btn" id="toggleEmbedBtn">Önizleme Göster</button>
+      </div>
+      <div id="embedSlot" style="height:220px;"></div>
+    `;
+    box.querySelector("#toggleEmbedBtn").onclick = () => {
+      const slot = box.querySelector("#embedSlot");
+      slot.innerHTML = `<iframe src="${mode === "maps" ? "https://www.google.com/maps?output=embed" : "https://yandex.com.tr/harita/"}"></iframe>`;
+    };
+    body.appendChild(box);
+    return;
+  }
+
+  if (mode === "yt" || mode === "ytm") {
+    title.textContent = mode === "yt" ? "YouTube" : "YouTube Music";
+    const box = document.createElement("div");
+    box.className = "launch-card";
+    box.innerHTML = `
+      <strong>${title.textContent}</strong>
+      <span style="color:var(--muted);font-size:12px;">Embed engeli nedeniyle en sorunsuz oynatma doğrudan uygulamada çalışır.</span>
+      <div class="row">
+        <button class="btn active" onclick="launchApp('${mode}')">${title.textContent} Uygulamasını Aç</button>
+        <button class="btn" id="loadYtFrame">Web Dene</button>
+      </div>
+      <div id="ytSlot" style="height:240px;"></div>
+    `;
+    box.querySelector("#loadYtFrame").onclick = () => {
+      box.querySelector("#ytSlot").innerHTML = `<iframe allow="autoplay; encrypted-media; fullscreen" src="${mode === "yt" ? "https://m.youtube.com" : "https://music.youtube.com"}"></iframe>`;
+    };
+    body.appendChild(box);
+    return;
+  }
+
+  if (mode === "tv") {
+    title.textContent = "Canlı TV";
+    const wrap = document.createElement("div");
+    wrap.className = "tv-wrap";
+    wrap.innerHTML = `<video id="kokpitVideo" controls playsinline autoplay></video><div class="media-box" id="tvTiles"></div>`;
+    body.appendChild(wrap);
+    const tiles = wrap.querySelector("#tvTiles");
+    state.channels.filter(c => c.type === "tv").forEach(ch => {
+      const tile = document.createElement("div");
+      tile.className = "tile";
+      tile.innerHTML = `<strong>${ch.name}</strong><button class="btn">Görüntülü Oynat</button>`;
+      tile.querySelector("button").onclick = () => playChannel(ch);
+      tiles.appendChild(tile);
+    });
+    return;
+  }
+
+  title.textContent = "Radyo";
+  const grid = document.createElement("div");
+  grid.className = "media-box";
+  state.channels.filter(c => c.type === "radio").forEach(ch => {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.innerHTML = `<strong>${ch.name}</strong><span>${ch.url}</span><button class="btn">Oynat</button>`;
+    tile.querySelector("button").onclick = () => playChannel(ch);
+    grid.appendChild(tile);
+  });
+  body.appendChild(grid);
+}
+
+function renderSettingsList() {
+  const list = document.getElementById("channelList");
+  list.innerHTML = "";
+  state.channels.forEach((ch, i) => {
+    const item = document.createElement("div");
+    item.className = "list-item";
+    item.innerHTML = `<div><strong>${ch.name}</strong> (${ch.type})<br><span style="color:var(--muted)">${ch.url}</span></div>`;
+    const del = document.createElement("button");
+    del.className = "btn";
+    del.textContent = "Sil";
+    del.onclick = () => {
+      state.channels.splice(i, 1);
+      saveState();
+      renderSettingsList();
+      applyLayout();
+    };
+    item.appendChild(del);
+    list.appendChild(item);
+  });
+}
+
+function addChannel() {
+  const name = document.getElementById("chName").value.trim();
+  const type = document.getElementById("chType").value;
+  const url = document.getElementById("chUrl").value.trim();
+  if (!name || !url) return;
+  state.channels.push({ name, type, url });
+  saveState();
+  document.getElementById("chName").value = "";
+  document.getElementById("chUrl").value = "";
+  renderSettingsList();
+  applyLayout();
+}
+
+function resetDefaults() {
+  state.channels = DEFAULT_CHANNELS.slice();
+  saveState();
+  renderSettingsList();
+  applyLayout();
+}
+
+function applyLayout() {
+  document.getElementById("stage").className = "stage " + state.split;
+  document.getElementById("split50").classList.toggle("active", state.split === "split-50");
+  document.getElementById("split60").classList.toggle("active", state.split === "split-60");
+  document.getElementById("split40").classList.toggle("active", state.split === "split-40");
+  document.getElementById("speedVal").textContent = state.speed;
+  renderPane("leftBody", "leftTitle", state.leftMode);
+  renderPane("rightBody", "rightTitle", state.rightMode);
+  document.querySelectorAll(".nav-btn[data-mode]").forEach(btn => {
+    const m = btn.dataset.mode;
+    btn.classList.toggle("active", m === state.leftMode || m === state.rightMode);
+  });
+}
+
+document.getElementById("split50").onclick = () => { state.split = "split-50"; saveState(); applyLayout(); };
+document.getElementById("split60").onclick = () => { state.split = "split-60"; saveState(); applyLayout(); };
+document.getElementById("split40").onclick = () => { state.split = "split-40"; saveState(); applyLayout(); };
+document.getElementById("simSpeed").onclick = () => { state.speed = state.speed >= 140 ? 0 : state.speed + 20; saveState(); applyLayout(); };
+document.getElementById("openKeys").onclick = () => document.getElementById("keyModal").classList.add("open");
+document.getElementById("openSettings").onclick = () => { renderSettingsList(); document.getElementById("settingsModal").classList.add("open"); };
+document.getElementById("navSettingsBtn").onclick = () => { renderSettingsList(); document.getElementById("settingsModal").classList.add("open"); };
+
+document.querySelectorAll(".nav-btn[data-mode]").forEach(btn => {
+  btn.onclick = () => {
+    const mode = btn.dataset.mode;
+    if (mode === "maps" || mode === "yandex") state.leftMode = mode;
+    else state.rightMode = mode;
+    saveState();
+    applyLayout();
+  };
+});
+
+function assignKey(action) {
+  pendingAction = action;
+  document.getElementById("statusText").textContent = "Direksiyonda tuşa basın...";
+}
+
+window.kokpitOnHardwareKey = function (code) {
+  document.getElementById("lastKeyCode").textContent = String(code);
+  if (pendingAction) {
+    state.keyMap[String(code)] = pendingAction;
+    pendingAction = null;
+    saveState();
+    document.getElementById("statusText").textContent = "Tuş kaydedildi: " + code;
+    return;
+  }
+  const action = state.keyMap[String(code)];
+  if (action === "next") nextChannel();
+  else if (action === "prev") prevChannel();
+  else if (action === "maps") launchApp("maps");
+  else if (action === "yandex") launchApp("yandex");
+};
+
+applyLayout();
+</script>
+</body>
+</html>
